@@ -1,14 +1,7 @@
 name: Deploy
 
 on:
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
-
-# Два деплоя одновременно не запускаются: новый ждёт, пока закончится текущий
-concurrency:
-  group: deploy-vlk
-  cancel-in-progress: false
+  workflow_call:
 
 jobs:
   deploy:
@@ -19,8 +12,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Сборка образа
-        run: podman build -t ghcr.io/denis-rubtsov/wolfsquotes:latest .
+      - uses: actions/download-artifact@v4
+        with:
+          name: vlk-image
+          path: ${{ runner.temp }}/vlk-image
+
+      - name: Загрузка образа из CI
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/vlk-image/vlk.tar"
+          trap 'rm -f "$archive"' EXIT
+          podman load -i "$archive"
 
       - name: Секреты и настройки
         env:
