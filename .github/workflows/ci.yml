@@ -20,7 +20,7 @@ env:
 
 jobs:
   test:
-    name: Сборка и тесты
+    name: Сборка, тесты и упаковка образа
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -79,15 +79,11 @@ jobs:
           path: TestResults/
           if-no-files-found: ignore
 
-  docker:
-    name: Сборка образа
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
+      - name: Публикация проверенной сборки
+        run: dotnet publish Vlk/Vlk.csproj -c Release --no-build -o published
 
-      - name: Сборка образа
-        run: docker build -t ghcr.io/denis-rubtsov/wolfsquotes:latest .
+      - name: Упаковка образа
+        run: docker buildx build --target ci --load -t ghcr.io/denis-rubtsov/wolfsquotes:latest .
 
       - name: Экспорт образа
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -102,7 +98,7 @@ jobs:
           retention-days: 3
 
   deploy:
-    needs: [test, docker]
+    needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     uses: ./.github/workflows/main.yml
     secrets: inherit
